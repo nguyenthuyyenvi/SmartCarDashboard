@@ -85,18 +85,6 @@ Rectangle {
     }
 
     Timer {
-        interval: 5000  // Change weather condition every 5 seconds
-        running: true
-        repeat: true
-        onTriggered: {
-            var conditions = ["Clear", "Cloudy", "Rain"];
-            weatherCondition = conditions[Math.floor(Math.random() * conditions.length)];
-            // Random temperature between 15 and 35 degrees
-            presentTemp = 15 + Math.random() * 20;
-        }
-    }
-
-    Timer {
         id: thunderTimer
         interval: 8000
         running: weatherCondition === "Rain"
