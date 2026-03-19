@@ -8,286 +8,177 @@ Rectangle {
     color: weatherCard.timeBasedBackgroundColor(currentHour)
     border.color: Theme.colors.cardBorder
     radius: 15
+
+    // --- CÁC THUỘC TÍNH (PROPERTIES) ---
     property int currentHour: new Date().getHours()
-    property string weatherCondition: CarInfo.weatherCondition || "Clear"
-    property double presentTemp: CarInfo.weatherTemperature || (15 + Math.random() * 20)
+    property double presentTemp: weatherManager.temperature
+    property int rainChance: weatherManager.rainProbability
+    property int humidity: weatherManager.humidity
+    property double windSpeed: weatherManager.windSpeed
 
-    Behavior on color {
-        ColorAnimation {
-            duration: 800
-        }
+    // Mapping trạng thái thời tiết từ mã WMO
+    property string weatherCondition: {
+        var code = weatherManager.weatherCode;
+        if (code === 0) return "Clear";
+        if (code >= 1 && code <= 3) return "Cloudy";
+        if (code >= 45 && code <= 48) return "Cloudy";
+        if (code >= 51 && code <= 99) return "Rain";
+        return "Clear";
     }
 
-    function iconweatherChanged(weatherCondition, currentHour) {
-        if (weatherCondition === "Rain") {
-            return "../../asset/icons/rainny.svg";
-        }
-        if (weatherCondition === "Cloudy") {
-            return "../../asset/icons/cloud.svg";
-        }
-        if (weatherCondition === "Clear") {
-            if (currentHour >= 6 && currentHour <= 18) {
-                return "../../asset/icons/sunny.svg";
-            } else {
-                return "../../asset/icons/moon.svg";
-            }
-        }
-    }
-
-    function weatherChanged(weatherCondition, currentHour) {
-        if (weatherCondition === "Rain") {
-            return "../../asset/wea/rain.png";
-        }
-        if (weatherCondition === "Cloudy") {
-            return ".../../asset/wea/cloud.png";
-        }
-        if (currentHour >= 6 && currentHour < 8) {
-            return "../../asset/wea/6h_8h.png";
-        }
-        if (currentHour >= 8 && currentHour < 15) {
-            return "../../asset/wea/15h_18h.png";
-        }
-        if (currentHour >= 15 && currentHour < 18) {
-            return "../../asset/wea/15h_18h.png";
-        } else {
-            return "../../asset/wea/18h_6h.png";
-        }
-    }
-    function fu_1h_wea_background(currentHour) {
+    // --- CÁC HÀM LOGIC (FUNCTIONS) ---
+    function timeBasedBackgroundColor(hour) {
+        if (hour >= 6 && hour < 17) return Theme.colors.accent;
+        if (hour >= 17 && hour < 20) return Theme.colors.cardBorder;
         return Theme.colors.card;
     }
-    function textcolor(currentHour) {
-        return Theme.colors.textMain;
+
+    function iconweatherChanged(condition, hour) {
+        if (condition === "Rain") return "../../asset/icons/rainny.svg";
+        if (condition === "Cloudy") return "../../asset/icons/cloud.svg";
+        if (condition === "Clear") {
+            return (hour >= 6 && hour <= 18) ? "../../asset/icons/sunny.svg" : "../../asset/icons/moon.svg";
+        }
+        return "../../asset/icons/sunny.svg";
     }
 
-    function timeBasedBackgroundColor(currentHour) {
-        // Use theme colors to stay consistent with light/dark modes
-        // Daytime uses accent, dusk uses cardBorder, night uses card
-        if (currentHour >= 6 && currentHour < 17) {
-            return Theme.colors.accent;
-        } else if (currentHour >= 17 && currentHour < 20) {
-            return Theme.colors.cardBorder;
-        } else {
-            return Theme.colors.card;
-        }
+    function weatherChanged(condition, hour) {
+        if (condition === "Rain") return "../../asset/wea/rain.png";
+        if (condition === "Cloudy") return "../../asset/wea/cloud.png";
+        if (hour >= 6 && hour < 8) return "../../asset/wea/6h_8h.png";
+        if (hour >= 8 && hour < 15) return "../../asset/wea/15h_18h.png";
+        if (hour >= 15 && hour < 18) return "../../asset/wea/15h_18h.png";
+        return "../../asset/wea/18h_6h.png";
+    }
+
+    function textcolor(hour) { return Theme.colors.textMain; }
+
+    // --- TIMERS CẬP NHẬT ---
+    Timer {
+        interval: 60000; running: true; repeat: true
+        onTriggered: currentHour = new Date().getHours()
     }
 
     Timer {
-        interval: 1000  // Check every second for faster updates
-        running: true
-        repeat: true
-        onTriggered: {
-            var newHour = new Date().getHours();
-            if (currentHour !== newHour) {
-                currentHour = newHour;
-            }
-        }
+        interval: 600000
+        running: true; repeat: true; triggeredOnStart: true
+        onTriggered: weatherManager.updateWeather(10.823, 106.6296)
     }
 
-    Timer {
-        interval: 5000  // Change weather condition every 5 seconds
-        running: true
-        repeat: true
-        onTriggered: {
-            var conditions = ["Clear", "Cloudy", "Rain"];
-            weatherCondition = conditions[Math.floor(Math.random() * conditions.length)];
-            // Random temperature between 15 and 35 degrees
-            presentTemp = 15 + Math.random() * 20;
-        }
-    }
-
-    Timer {
-        id: thunderTimer
-        interval: 8000
-        running: weatherCondition === "Rain"
-        repeat: true
-        onTriggered: {
-            // Random chance of lightning (40%)
-            if (Math.random() < 0.4) {
-                lightningOverlay.opacity = 0.6;
-                flashTimer.restart();
-            }
-        }
-    }
-
-    Timer {
-        id: flashTimer
-        interval: 150
-        onTriggered: {
-            lightningOverlay.opacity = 0;
-        }
-    }
-
-    Component.onCompleted: {
-        currentHour = new Date().getHours();
-    }
-
+    // --- GIAO DIỆN CHÍNH ---
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
 
-        // PresentWeather
+        // PHẦN 1: THỜI TIẾT HIỆN TẠI (2/3 chiều cao)
         Rectangle {
-            id: presentweather
+            id: presentweatherSection
             Layout.fillWidth: true
             Layout.preferredHeight: parent.height * (2 / 3)
             clip: true
+            color: "transparent"
 
-            //Ảnh giao diện weather
             Image {
-                id: backgroundWeather
+                id: backgroundWeatherImg
                 source: weatherCard.weatherChanged(weatherCard.weatherCondition, weatherCard.currentHour)
                 anchors.fill: parent
                 fillMode: Image.PreserveAspectCrop
-                opacity: 1.0
-
-                Behavior on opacity {
-                    NumberAnimation {
-                        duration: 300
-                    }
-                }
-
-                onSourceChanged: {
-                    // Fade out and in when source changes
-                    opacity = 0.5;
-                    opacityTimer.restart();
-                }
-
-                Timer {
-                    id: opacityTimer
-                    interval: 50
-                    onTriggered: backgroundWeather.opacity = 1.0
-                }
             }
 
-            // Rain particles effect container
-            Rectangle {
-                id: rainContainer
-                anchors.fill: parent
-                color: "transparent"
-                z: 5
-
-                Repeater {
-                    id: rainParticles
-                    model: weatherCard.weatherCondition === "Rain" ? 30 : 0
-                    delegate: Item {
-                        id: raindrop
-                        width: 2
-                        height: 10
-                        x: Math.random() * rainContainer.width
-                        y: -10
-
-                        property real randomRotation: Math.random() * 60 - 30  // Random rotation between -30 and 30 degrees
-
-                        Rectangle {
-                            width: parent.width
-                            height: parent.height
-                            color: "#A0D8FF"
-                            radius: 1
-                            opacity: 0.7
-                            anchors.centerIn: parent
-                            rotation: parent.randomRotation
-                        }
-
-                        NumberAnimation {
-                            id: fallAnimation
-                            target: raindrop
-                            property: "y"
-                            from: -10
-                            to: rainContainer.height
-                            duration: 1000 + Math.random() * 500
-                            running: weatherCard.weatherCondition === "Rain"
-                            loops: Animation.Infinite
-
-                            onFinished: {
-                                raindrop.x = Math.random() * rainContainer.width;
-                                raindrop.randomRotation = Math.random() * 60 - 30;
-                            }
-                        }
-
-                        Component.onCompleted: {
-                            fallAnimation.start();
-                        }
-                    }
-                }
-            }
-
-            // Lightning overlay effect
-            Rectangle {
-                id: lightningOverlay
-                anchors.fill: parent
-                color: "#FFFFFF"
-                opacity: 0
-                z: 6
-
-                Behavior on opacity {
-                    NumberAnimation {
-                        duration: 100
-                    }
-                }
-            }
-
-            Column {
+            // Khối thông tin nhiệt độ và chi tiết
+            ColumnLayout {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.top: parent.top
-                anchors.topMargin: 50
-                spacing: 10
+                anchors.topMargin: 35
+                spacing: 2
 
                 Text {
-                    text: presentTemp.toFixed(1) + "℃"
-                    font.pixelSize: 20
+                    text: presentTemp.toFixed(1) + "°C"
+                    font.pixelSize: 45
                     font.bold: true
                     color: weatherCard.textcolor(currentHour)
+                    Layout.alignment: Qt.AlignHCenter
                     style: Text.Outline
-                    styleColor: (currentHour >= 6 && currentHour < 18) ? "#FFFFFF" : "#1C1F26"
-                    anchors.horizontalCenter: parent.horizontalCenter
+                    styleColor: Theme.isDark ? "#40FFFFFF" : "#40000000"
+                }
+
+                // 3 thông số bạn yêu cầu: Đã đồng bộ màu và Theme
+                Column {
+                    spacing: 1
+                    Layout.alignment: Qt.AlignHCenter
+
+                    Text {
+                        text: "Khả năng có mưa: " + weatherCard.rainChance + "%"
+                        font.pixelSize: 15; font.bold: true
+                        color: weatherCard.textcolor(currentHour)
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        style: Text.Outline
+                        styleColor: Theme.isDark ? "#20FFFFFF" : "#20000000"
+                    }
+                    Text {
+                        text: "Độ ẩm: " + weatherCard.humidity + "%"
+                        font.pixelSize: 15; font.bold: true
+                        color: weatherCard.textcolor(currentHour)
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        style: Text.Outline
+                        styleColor: Theme.isDark ? "#20FFFFFF" : "#20000000"
+                    }
+                    Text {
+                        text: "Gió: " + weatherCard.windSpeed.toFixed(1) + " km/h"
+                        font.pixelSize: 15; font.bold: true
+                        color: weatherCard.textcolor(currentHour)
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        style: Text.Outline
+                        styleColor: Theme.isDark ? "#20FFFFFF" : "#20000000"
+                    }
+                }
+            }
+
+            // Hiệu ứng mưa rơi
+            Item {
+                anchors.fill: parent
+                visible: weatherCard.weatherCondition === "Rain"
+                Repeater {
+                    model: 15
+                    delegate: Rectangle {
+                        width: 2; height: 12; color: "#A0D8FF"; opacity: 0.5
+                        x: Math.random() * parent.width
+                        NumberAnimation on y {
+                            from: -20; to: presentweatherSection.height;
+                            duration: 1000 + Math.random() * 500;
+                            loops: Animation.Infinite;
+                            running: weatherCard.weatherCondition === "Rain"
+                        }
+                    }
                 }
             }
         }
 
-        // WeaFuture
+        // PHẦN 2: DỰ BÁO 4 GIỜ TỚI (1/3 chiều cao)
         Rectangle {
             id: future1hweather
             Layout.fillWidth: true
             Layout.preferredHeight: parent.height * (1 / 3)
-            color: weatherCard.fu_1h_wea_background(currentHour)
+            color: Theme.colors.card
 
             RowLayout {
                 anchors.fill: parent
-                anchors.margins: 20
-                spacing: 0
-
+                anchors.margins: 10
                 Repeater {
                     model: 4
-                    delegate: Item {
+                    delegate: ColumnLayout {
                         Layout.fillWidth: true
-                        Layout.fillHeight: true
-
-                        property int futurehour: (currentHour + index + 1) % 24
-                        property string futureStatus: "Clear"
-                        property double futureTemp: 15 + Math.random() * 20
-
-                        ColumnLayout {
-                            anchors.centerIn: parent
-                            spacing: 10
-                            Text {
-                                text: futurehour + "h"
-                                font.bold: true
-                                color: weatherCard.textcolor(currentHour)
-                                Layout.alignment: Qt.AlignHCenter
-                            }
-                            Image {
-                                source: weatherCard.iconweatherChanged(weatherCondition, currentHour)
-                                Layout.preferredWidth: 45
-                                Layout.preferredHeight: 45
-                                fillMode: Image.PreserveAspectFit
-                                Layout.alignment: Qt.AlignHCenter
-                            }
-                            Text {
-                                text: futureTemp.toFixed(1) + "℃"
-                                color: weatherCard.textcolor(currentHour)
-                                Layout.alignment: Qt.AlignHCenter
-                            }
+                        Text {
+                            text: ((currentHour + index + 1) % 24) + "h"
+                            color: weatherCard.textcolor(currentHour)
+                            font.bold: true
+                            Layout.alignment: Qt.AlignHCenter
+                        }
+                        Image {
+                            source: weatherCard.iconweatherChanged(weatherCard.weatherCondition, (currentHour + index + 1) % 24)
+                            Layout.preferredWidth: 32
+                            Layout.preferredHeight: 32
+                            Layout.alignment: Qt.AlignHCenter
                         }
                     }
                 }

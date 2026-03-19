@@ -4,6 +4,13 @@
 #include "src/CarInfoModel.h"
 #include "src/CarDataReceiver.h"
 #include "musicplayer.h"
+#include <QObject>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include "WeatherManager.h"
+#include "QDebug"
 
 int main(int argc, char *argv[])
 {
@@ -34,6 +41,8 @@ int main(int argc, char *argv[])
         Qt::QueuedConnection);
     engine.loadFromModule("SmartCarDashboard", "Main");
     engine.addImportPath("qrc:/qml");
-
+    WeatherManager weatherMgr;
+    engine.rootContext()->setContextProperty("weatherManager", &weatherMgr);
+    int weatherCode = weatherMgr.weatherCode();
     return app.exec();
 }
