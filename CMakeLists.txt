@@ -71,6 +71,7 @@ qt_add_qml_module(appSmartCarDashboard
     RESOURCES asset/images/charge.png
     SOURCES
     SOURCES WeatherManager.h
+    SOURCES
 )
 
 # Qt for iOS sets MACOSX_BUNDLE_GUI_IDENTIFIER automatically since Qt 6.1.

@@ -12,13 +12,14 @@ Rectangle {
     // --- CÁC THUỘC TÍNH (PROPERTIES) ---
     property int currentHour: new Date().getHours()
     property double presentTemp: weatherManager.temperature
-    property int rainChance: weatherManager.rainProbability
-    property int humidity: weatherManager.humidity
-    property double windSpeed: weatherManager.windSpeed
 
-    // Mapping trạng thái thời tiết từ mã WMO
-    property string weatherCondition: {
-        var code = weatherManager.weatherCode;
+    // Thuộc tính này dùng cho Section chính (Thời tiết hiện tại)
+    property string weatherCondition: getConditionByCode(weatherManager.weatherCode)
+
+    // --- CÁC HÀM LOGIC (FUNCTIONS) ---
+
+    // Hàm mới: Chuyển mã WMO sang chữ để chọn Icon/Background
+    function getConditionByCode(code) {
         if (code === 0) return "Clear";
         if (code >= 1 && code <= 3) return "Cloudy";
         if (code >= 45 && code <= 48) return "Cloudy";
@@ -26,7 +27,6 @@ Rectangle {
         return "Clear";
     }
 
-    // --- CÁC HÀM LOGIC (FUNCTIONS) ---
     function timeBasedBackgroundColor(hour) {
         if (hour >= 6 && hour < 17) return Theme.colors.accent;
         if (hour >= 17 && hour < 20) return Theme.colors.cardBorder;
@@ -62,7 +62,7 @@ Rectangle {
     Timer {
         interval: 600000
         running: true; repeat: true; triggeredOnStart: true
-        onTriggered: weatherManager.updateWeather(10.823, 106.6296)
+        onTriggered: weatherManager.updateWeather(21.0285, 105.8542) // Tọa độ Hà Nội hoặc lấy động
     }
 
     // --- GIAO DIỆN CHÍNH ---
@@ -70,7 +70,7 @@ Rectangle {
         anchors.fill: parent
         spacing: 0
 
-        // PHẦN 1: THỜI TIẾT HIỆN TẠI (2/3 chiều cao)
+        // PHẦN 1: THỜI TIẾT HIỆN TẠI
         Rectangle {
             id: presentweatherSection
             Layout.fillWidth: true
@@ -85,7 +85,6 @@ Rectangle {
                 fillMode: Image.PreserveAspectCrop
             }
 
-            // Khối thông tin nhiệt độ và chi tiết
             ColumnLayout {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.top: parent.top
@@ -98,43 +97,10 @@ Rectangle {
                     font.bold: true
                     color: weatherCard.textcolor(currentHour)
                     Layout.alignment: Qt.AlignHCenter
-                    style: Text.Outline
-                    styleColor: Theme.isDark ? "#40FFFFFF" : "#40000000"
-                }
-
-                // 3 thông số bạn yêu cầu: Đã đồng bộ màu và Theme
-                Column {
-                    spacing: 1
-                    Layout.alignment: Qt.AlignHCenter
-
-                    Text {
-                        text: "Khả năng có mưa: " + weatherCard.rainChance + "%"
-                        font.pixelSize: 15; font.bold: true
-                        color: weatherCard.textcolor(currentHour)
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        style: Text.Outline
-                        styleColor: Theme.isDark ? "#20FFFFFF" : "#20000000"
-                    }
-                    Text {
-                        text: "Độ ẩm: " + weatherCard.humidity + "%"
-                        font.pixelSize: 15; font.bold: true
-                        color: weatherCard.textcolor(currentHour)
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        style: Text.Outline
-                        styleColor: Theme.isDark ? "#20FFFFFF" : "#20000000"
-                    }
-                    Text {
-                        text: "Gió: " + weatherCard.windSpeed.toFixed(1) + " km/h"
-                        font.pixelSize: 15; font.bold: true
-                        color: weatherCard.textcolor(currentHour)
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        style: Text.Outline
-                        styleColor: Theme.isDark ? "#20FFFFFF" : "#20000000"
-                    }
                 }
             }
 
-            // Hiệu ứng mưa rơi
+            // Hiệu ứng mưa (Rain Effect)
             Item {
                 anchors.fill: parent
                 visible: weatherCard.weatherCondition === "Rain"
@@ -154,7 +120,7 @@ Rectangle {
             }
         }
 
-        // PHẦN 2: DỰ BÁO 4 GIỜ TỚI (1/3 chiều cao)
+        // PHẦN 2: DỰ BÁO 4 GIỜ TỚI (Đây là phần thay đổi chính)
         Rectangle {
             id: future1hweather
             Layout.fillWidth: true
@@ -164,20 +130,38 @@ Rectangle {
             RowLayout {
                 anchors.fill: parent
                 anchors.margins: 10
+
                 Repeater {
                     model: 4
                     delegate: ColumnLayout {
                         Layout.fillWidth: true
+
+                        // Tính toán dữ liệu riêng cho từng cột giờ
+                        property int forecastIndex: currentHour + index + 1
+                        property int hCode: (weatherManager.hourlyWeatherCodes.length > forecastIndex) ? weatherManager.hourlyWeatherCodes[forecastIndex] : 0
+                        property string hCondition: weatherCard.getConditionByCode(hCode)
+                        property double hTemp: (weatherManager.hourlyTemps.length > forecastIndex) ? weatherManager.hourlyTemps[forecastIndex] : 0.0
+
                         Text {
-                            text: ((currentHour + index + 1) % 24) + "h"
+                            text: (forecastIndex % 24) + "h"
                             color: weatherCard.textcolor(currentHour)
                             font.bold: true
                             Layout.alignment: Qt.AlignHCenter
                         }
+
                         Image {
-                            source: weatherCard.iconweatherChanged(weatherCard.weatherCondition, (currentHour + index + 1) % 24)
+                            // Cập nhật icon theo điều kiện của TỪNG GIỜ
+                            source: weatherCard.iconweatherChanged(hCondition, forecastIndex % 24)
                             Layout.preferredWidth: 32
                             Layout.preferredHeight: 32
+                            Layout.alignment: Qt.AlignHCenter
+                        }
+
+                        Text {
+                            // Cập nhật nhiệt độ của TỪNG GIỜ
+                            text: hTemp.toFixed(1) + "°"
+                            color: weatherCard.textcolor(currentHour)
+                            font.pixelSize: 14
                             Layout.alignment: Qt.AlignHCenter
                         }
                     }
